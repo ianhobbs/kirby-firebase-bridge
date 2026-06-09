@@ -1,4 +1,3 @@
 # ----- DOCS 
 # Ignore all files in the docs directory
 docs/*
-*.md
