@@ -16,6 +16,24 @@
 
 return [
 
+    /**
+     * Provider selection
+     *
+     * Set to either 'firebase' (default) or 'supabase'. Switching providers
+     * usually requires different credentials and endpoints. Example override
+     * in `site/config/config.php`:
+     *
+     *   'ianhobbs.firebase-bridge' => [
+     *       'provider' => 'supabase',
+     *       // then set SUPABASE_* env vars explained in the USERS_GUIDE
+     *   ]
+     *
+     * The codebase currently defaults to Firebase; enabling Supabase may
+     * require using the `RealtimeSync`/`AuthBridge` alternatives and
+     * updating the `save_strategy` to a compatible option.
+     */
+    'provider' => 'firebase',
+
     // ── Firebase connection ────────────────────────────────────────────────
 
     /**

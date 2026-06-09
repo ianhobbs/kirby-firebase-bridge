@@ -1,0 +1,19 @@
+label: Firebase Bridge
+fields:
+  firebase_credentials:
+    label: Service Account (JSON)
+    type: textarea
+    help: Use env var `FIREBASE_CREDENTIALS` in production; paste JSON for local testing.
+
+  firebase_database_url:
+    label: Database URL
+    type: text
+    help: Example: https://my-project-default-rtdb.firebaseio.com
+
+  provider:
+    label: Provider
+    type: select
+    options:
+      firebase: Firebase
+      supabase: Supabase
+    default: firebase
