@@ -8,7 +8,7 @@
  *
  * Designed for real-time auction applications with up to 500 concurrent bidders.
  *
- * @package   ianhobbsmedia/kirby-firebase-bridge
+ * @package   ianhobbs/kirby-firebase-bridge
  * @version   1.0.0
  * @author    Ian Hobbs <admin@ianhobbsmedia.com>
  * @license   MIT
@@ -42,7 +42,7 @@ use KirbyFirebase\FirebaseService;
 
 // ── Plugin registration ────────────────────────────────────────────────────
 
-\Kirby\Cms\App::plugin('ianhobbsmedia/firebase-bridge', [
+\Kirby\Cms\App::plugin('ianhobbs/firebase-bridge', [
 
     // ── Plugin metadata ───────────────────────────────────────────────────
     'info' => [
@@ -50,7 +50,7 @@ use KirbyFirebase\FirebaseService;
         'description' => 'Real-time Firebase integration for Kirby CMS with auction support',
         'version'     => '1.0.0',
         'author'      => 'Ian Hobbs',
-        'link'        => 'https://github.com/ianhobbsmedia/kirby-firebase-bridge',
+        'link'        => 'https://github.com/ianhobbs/kirby-firebase-bridge',
     ],
 
     // ── Default options ────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ use KirbyFirebase\FirebaseService;
 
     // ── Plugin boot ───────────────────────────────────────────────────────
     'ready' => function (\Kirby\Cms\App $kirby) {
-        $opts = $kirby->option('ianhobbsmedia.firebase-bridge');
+        $opts = $kirby->option('ianhobbs.firebase-bridge');
 
         // Validate required config
         if (empty($opts['service_account'])) {

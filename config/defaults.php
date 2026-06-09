@@ -5,7 +5,7 @@
  *
  * Override any of these in your site's config/config.php:
  *
- *   'ianhobbsmedia.firebase-bridge' => [
+ *   'ianhobbs.firebase-bridge' => [
  *       'database_url' => 'https://my-project.firebaseio.com',
  *       ...
  *   ]

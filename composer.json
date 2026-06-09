@@ -1,5 +1,5 @@
 {
-  "name": "ianhobbsmedia/kirby-firebase-bridge",
+  "name": "ianhobbs/kirby-firebase-bridge",
   "description": "Real-time Firebase integration for Kirby CMS — auction bidding, auth bridging, MCP servers",
   "type": "kirby-plugin",
   "version": "1.0.0",

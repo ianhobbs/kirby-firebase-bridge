@@ -53,7 +53,7 @@ function requireRole(array $roles): \Kirby\Cms\User
 
 function optionKey(string $key): string
 {
-    return 'ianhobbsmedia.firebase-bridge.' . $key;
+    return 'ianhobbs.firebase-bridge.' . $key;
 }
 
 // ── Route definitions ──────────────────────────────────────────────────────
