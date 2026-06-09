@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "kirby": {
+      "command": "php",
+      "args": ["mcp/kirby-mcp.php"],
+      "env": {
+        "KIRBY_ROOT": "/path/to/your/kirby/site"
+      }
+    },
+    "firebase": {
+      "command": "php",
+      "args": ["mcp/firebase-mcp.php"],
+      "env": {
+        "FIREBASE_CREDENTIALS": "/path/to/service-account.json",
+        "FIREBASE_DATABASE_URL": "https://your-project-default-rtdb.firebaseio.com"
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "rules": {
+    "auctions": {
+      "$auctionId": {
+        "meta": {
+          ".read":  "auth != null",
+          ".write": "auth != null && auth.token.kirby_role === 'admin'"
+        },
+        "items": {
+          ".read": "auth != null",
+          "$objectId": {
+            ".write": "auth != null && root.child('auctions/' + $auctionId + '/meta/status').val() === 'active'"
+          }
+        },
+        "bids": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('auctions/' + $auctionId + '/meta/status').val() === 'active'",
+          "$bidId": {
+            ".validate": "newData.hasChildren(['objectID', 'bidPrice', 'userID', 'index', 'auctionID'])",
+            "objectID":  { ".validate": "newData.isString() && newData.val().length > 0" },
+            "bidPrice":  { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "userID":    { ".validate": "newData.isString() && newData.val() === auth.uid" },
+            "index":     { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "auctionID": { ".validate": "newData.isString() && newData.val() === $auctionId" },
+            "placedAt":  { ".validate": "newData.isNumber()" },
+            "$other":    { ".validate": false }
+          }
+        }
+      }
+    },
+    "$other": { ".read": false, ".write": false }
+  }
+}
