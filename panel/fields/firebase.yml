@@ -17,3 +17,6 @@ fields:
       firebase: Firebase
       supabase: Supabase
     default: firebase
+
+  storage_backend:
+    extends: fields/storage-backend

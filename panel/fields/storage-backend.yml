@@ -1,0 +1,13 @@
+label: Storage Backend
+type: select
+options:
+  kirby: "Local (Kirby flat-file)"
+  firebase: "Firebase (Real-time)"
+  both: "Both (mirror to both)"
+default: kirby
+width: 1/3
+help: >
+  Where dynamic data for this content type is persisted.
+  Local uses Kirby's flat-file system and is the default for most content.
+  Firebase routes to Realtime Database for live multi-client sync.
+  Both writes to both — useful during migration or for auditing.

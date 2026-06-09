@@ -23,6 +23,7 @@ use KirbyFirebase\FirebaseService;
 use KirbyFirebase\AuthBridge;
 use KirbyFirebase\AuctionService;
 use KirbyFirebase\RealtimeSync;
+use KirbyFirebase\StorageStrategy;
 use Kirby\Exception\PermissionException;
 use Kirby\Exception\InvalidArgumentException;
 
@@ -233,6 +234,80 @@ return [
             }
 
             return ['status' => 'ok', 'data' => $bids];
+        },
+    ],
+
+    // ── Admin: Save results to Kirby ──────────────────────────────────────
+    // Triggers the save_strategy for auction_results.
+    // Only meaningful when strategy includes 'kirby' or 'both'.
+    [
+        'pattern' => 'firebase-bridge/auction/(:any)/save',
+        'method'  => 'POST',
+        'action'  => function (string $auctionId) {
+            requireRole(option(optionKey('admin_roles'), ['admin']));
+
+            $auction     = new AuctionService(fb(), (array) option('ianhobbs.firebase-bridge', []));
+            $auctionPage = kirby()->page('auctions/' . $auctionId);
+
+            $auction->saveResults($auctionId, $auctionPage ?: null);
+
+            return ['status' => 'ok', 'data' => ['auction_id' => $auctionId, 'saved' => true]];
+        },
+    ],
+
+    // ── Attendance: record join ───────────────────────────────────────────
+    [
+        'pattern' => 'firebase-bridge/auction/(:any)/attendance',
+        'method'  => 'POST',
+        'action'  => function (string $auctionId) {
+            $user        = requireKirbyAuth();
+            $bridge      = new AuthBridge(fb());
+            $userId      = $bridge->buildUid($user);
+            $auctionPage = kirby()->page('auctions/' . $auctionId);
+
+            $auction = new AuctionService(fb(), (array) option('ianhobbs.firebase-bridge', []));
+            $auction->recordAttendance($auctionId, $userId, $auctionPage ?: null);
+
+            return ['status' => 'ok', 'data' => ['user_id' => $userId, 'auction_id' => $auctionId]];
+        },
+    ],
+
+    // ── Attendance: get list ──────────────────────────────────────────────
+    [
+        'pattern' => 'firebase-bridge/auction/(:any)/attendance',
+        'method'  => 'GET',
+        'action'  => function (string $auctionId) {
+            requireKirbyAuth();
+            $auctionPage = kirby()->page('auctions/' . $auctionId);
+
+            $auction = new AuctionService(fb(), (array) option('ianhobbs.firebase-bridge', []));
+            $records = $auction->getAttendance($auctionId, $auctionPage ?: null);
+
+            return ['status' => 'ok', 'data' => $records];
+        },
+    ],
+
+    // ── Storage strategy introspection (admin) ────────────────────────────
+    // Returns the resolved backend for each data type. Useful for debugging
+    // config and confirming blueprint-level overrides are working.
+    [
+        'pattern' => 'firebase-bridge/storage',
+        'method'  => 'GET',
+        'action'  => function () {
+            requireRole(option(optionKey('admin_roles'), ['admin']));
+
+            $pageUri = kirby()->request()->get('page');
+            $page    = $pageUri ? kirby()->page($pageUri) : null;
+
+            $strategy = StorageStrategy::getInstance();
+
+            return [
+                'status' => 'ok',
+                'data'   => [
+                    'resolved_for' => $pageUri ?? '(global)',
+                    'backends'     => $strategy->all($page),
+                ],
+            ];
         },
     ],
 

@@ -3,6 +3,7 @@
 namespace KirbyFirebase;
 
 use KirbyFirebase\FirebaseService;
+use KirbyFirebase\StorageStrategy;
 
 /**
  * AuctionService
@@ -26,17 +27,24 @@ class AuctionService
 {
     private FirebaseService $firebase;
 
+    private StorageStrategy $strategy;
+
     // Config keys (loaded from plugin options)
     private int $maxBidders;
     private bool $validateSequence;
     private bool $enforceReserve;
+    private string $resultsPageParent;
+    private string $attendancePageParent;
 
     public function __construct(FirebaseService $firebase, array $options = [])
     {
-        $this->firebase         = $firebase;
-        $this->maxBidders       = $options['max_bidders']       ?? 500;
-        $this->validateSequence = $options['validate_sequence'] ?? true;
-        $this->enforceReserve   = $options['enforce_reserve']   ?? true;
+        $this->firebase             = $firebase;
+        $this->strategy             = StorageStrategy::getInstance();
+        $this->maxBidders           = $options['max_bidders']            ?? 500;
+        $this->validateSequence     = $options['validate_sequence']      ?? true;
+        $this->enforceReserve       = $options['enforce_reserve']        ?? true;
+        $this->resultsPageParent    = $options['results_page_parent']    ?? 'auctions/results';
+        $this->attendancePageParent = $options['attendance_page_parent'] ?? 'auctions/attendance';
     }
 
     // ──────────────────────────────────────────────
@@ -234,5 +242,182 @@ class AuctionService
             'auctionID' => $bid['auctionID'] ?? $auctionId,
             'placedAt'  => $bid['placedAt']  ?? '',
         ], $this->getBidLedger($auctionId));
+    }
+
+    // ──────────────────────────────────────────────
+    // Hybrid storage: auction results
+    // ──────────────────────────────────────────────
+
+    /**
+     * Save closed-auction results according to the storage strategy.
+     *
+     * - 'firebase' : results remain in RTDB (no-op here; already there)
+     * - 'kirby'    : write a Kirby child page under results_page_parent
+     * - 'both'     : write to Kirby; RTDB copy is unchanged
+     *
+     * @param  string               $auctionId
+     * @param  \Kirby\Cms\Page|null $auctionPage  Optional — enables blueprint-level override
+     */
+    public function saveResults(string $auctionId, ?\Kirby\Cms\Page $auctionPage = null): void
+    {
+        if (!$this->strategy->shouldWriteKirby('auction_results', $auctionPage)) {
+            return;
+        }
+
+        $bids    = $this->exportBids($auctionId);
+        $results = $this->getResults($auctionId);
+        $meta    = $this->getAuctionMeta($auctionId);
+
+        $parent = kirby()->page($this->resultsPageParent);
+        if (!$parent) {
+            throw new \RuntimeException(
+                "KirbyFirebase: results parent page '{$this->resultsPageParent}' not found."
+            );
+        }
+
+        $slug = $auctionId . '-results';
+
+        // Update existing page rather than creating a duplicate
+        $existing = $parent->find($slug);
+        if ($existing) {
+            $existing->update([
+                'bids'      => json_encode($bids),
+                'results'   => json_encode($results),
+                'closed_at' => date('Y-m-d H:i:s'),
+            ]);
+            return;
+        }
+
+        $parent->createChild([
+            'slug'     => $slug,
+            'template' => 'auction-results',
+            'content'  => [
+                'title'      => $meta['title'] ?? ('Auction ' . $auctionId),
+                'auction_id' => $auctionId,
+                'bids'       => json_encode($bids),
+                'results'    => json_encode($results),
+                'closed_at'  => date('Y-m-d H:i:s'),
+            ],
+        ]);
+    }
+
+    // ──────────────────────────────────────────────
+    // Hybrid storage: inventory
+    // ──────────────────────────────────────────────
+
+    /**
+     * Seed Firebase inventory from a Kirby page's structured field.
+     *
+     * Kirby pages are the source of truth for inventory. Call this when
+     * transitioning an auction from 'pending' to 'active' to mirror the
+     * Kirby item records into Firebase RTDB for live bidding.
+     *
+     * The page must have a `items` structure field with sub-fields:
+     *   object_id, title, start_price
+     *
+     * @param  string           $auctionId
+     * @param  \Kirby\Cms\Page  $auctionPage  Kirby page that holds the items field
+     */
+    public function seedInventoryFromKirby(string $auctionId, \Kirby\Cms\Page $auctionPage): void
+    {
+        $items = [];
+        foreach ($auctionPage->items()->toStructure() as $item) {
+            $objectId          = (string) $item->object_id();
+            $items[$objectId]  = [
+                'title'      => (string) $item->title(),
+                'startPrice' => (float)  $item->start_price()->value(),
+            ];
+        }
+
+        if (!empty($items)) {
+            $this->seedItems($auctionId, $items);
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // Hybrid storage: attendance
+    // ──────────────────────────────────────────────
+
+    /**
+     * Record a user joining an auction session.
+     *
+     * Writes to Firebase (presence node) and/or Kirby depending on strategy.
+     * Firebase path: auctions/{auctionId}/attendance/{userId}
+     *
+     * @param  string               $auctionId
+     * @param  string               $userId       Firebase UID
+     * @param  \Kirby\Cms\Page|null $auctionPage  Optional — enables blueprint-level override
+     */
+    public function recordAttendance(
+        string $auctionId,
+        string $userId,
+        ?\Kirby\Cms\Page $auctionPage = null
+    ): void {
+        $record = [
+            'userId'    => $userId,
+            'auctionId' => $auctionId,
+            'joinedAt'  => time(),
+        ];
+
+        if ($this->strategy->shouldWriteFirebase('attendance', $auctionPage)) {
+            $this->firebase->write(
+                "auctions/{$auctionId}/attendance/{$userId}",
+                $record
+            );
+        }
+
+        if ($this->strategy->shouldWriteKirby('attendance', $auctionPage)) {
+            $this->writeAttendanceToKirby($auctionId, $userId, $record);
+        }
+    }
+
+    /**
+     * Get all attendance records for an auction.
+     * Reads from Firebase if that backend is active, otherwise Kirby.
+     */
+    public function getAttendance(string $auctionId, ?\Kirby\Cms\Page $auctionPage = null): array
+    {
+        if ($this->strategy->shouldWriteFirebase('attendance', $auctionPage)) {
+            return $this->firebase->read("auctions/{$auctionId}/attendance") ?? [];
+        }
+
+        // Kirby-only: read from attendance page
+        $parent   = kirby()->page($this->attendancePageParent);
+        $existing = $parent?->find($auctionId . '-attendance');
+        if (!$existing) {
+            return [];
+        }
+
+        $raw = (string) $existing->attendees();
+        return json_decode($raw, true) ?? [];
+    }
+
+    /** Write an attendance record to a Kirby page (used when strategy includes 'kirby'). */
+    private function writeAttendanceToKirby(string $auctionId, string $userId, array $record): void
+    {
+        $parent = kirby()->page($this->attendancePageParent);
+        if (!$parent) {
+            return; // Silently skip if parent page not yet created
+        }
+
+        $slug     = $auctionId . '-attendance';
+        $existing = $parent->find($slug);
+
+        if ($existing) {
+            $attendees   = json_decode((string) $existing->attendees(), true) ?? [];
+            $attendees[$userId] = $record;
+            $existing->update(['attendees' => json_encode($attendees)]);
+            return;
+        }
+
+        $parent->createChild([
+            'slug'     => $slug,
+            'template' => 'auction-attendance',
+            'content'  => [
+                'title'      => 'Attendance: ' . $auctionId,
+                'auction_id' => $auctionId,
+                'attendees'  => json_encode([$userId => $record]),
+            ],
+        ]);
     }
 }

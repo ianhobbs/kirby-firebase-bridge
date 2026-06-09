@@ -102,21 +102,51 @@ return [
      */
     'sse_max_duration' => 30,
 
-    // ── Data persistence (configurable save strategy) ──────────────────────
+    // ── Data persistence (hybrid storage strategy) ────────────────────────
 
     /**
-     * Where to persist closed-auction bid data:
-     *   'firebase'  — leave in RTDB (default, zero extra work)
-     *   'kirby'     — write a Kirby page under the configured parent
-     *   'both'      — write to both
+     * Where to persist each data type in the hybrid Kirby + Firebase model.
+     *
+     * Kirby flat-file is the default for all document data. Firebase is
+     * opt-in for data that needs real-time multi-client sync.
+     *
+     * Per-type keys (each accepts 'kirby' | 'firebase' | 'both'):
+     *
+     *   auction_results — final bid data after an auction closes
+     *   bids            — live bid ledger during an active auction
+     *   inventory       — auction item/catalog records
+     *   attendance      — per-auction user presence records
+     *
+     * You may also pass a plain string (e.g. 'firebase') to apply one
+     * backend to all types — this is the legacy format and still supported.
+     *
+     * Blueprint-level override: add a `storage_backend` field to any
+     * Kirby page blueprint and the editor's choice takes highest priority.
+     *
+     * Built-in defaults (used when a key is absent):
+     *   auction_results → 'firebase'
+     *   bids            → 'firebase'  (Firebase always required for live bidding)
+     *   inventory       → 'kirby'     (Kirby pages are the source of truth)
+     *   attendance      → 'firebase'
      */
-    'save_strategy' => 'firebase',
+    'save_strategy' => [
+        'auction_results' => 'firebase',
+        'bids'            => 'firebase',
+        'inventory'       => 'kirby',
+        'attendance'      => 'firebase',
+    ],
 
     /**
      * Kirby page parent for saved auction results (used when save_strategy
-     * includes 'kirby'). Must be a valid Kirby page URI.
+     * auction_results includes 'kirby'). Must be a valid Kirby page URI.
      */
     'results_page_parent' => 'auctions/results',
+
+    /**
+     * Kirby page parent for attendance records (used when save_strategy
+     * attendance includes 'kirby'). Must be a valid Kirby page URI.
+     */
+    'attendance_page_parent' => 'auctions/attendance',
 
     // ── Security ──────────────────────────────────────────────────────────
 

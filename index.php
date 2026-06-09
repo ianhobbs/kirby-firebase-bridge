@@ -39,6 +39,7 @@ if (file_exists($envFile) && class_exists('Dotenv\Dotenv')) {
 // ── Load plugin defaults ───────────────────────────────────────────────────
 
 use KirbyFirebase\FirebaseService;
+use KirbyFirebase\StorageStrategy;
 
 // ── Plugin registration ────────────────────────────────────────────────────
 
@@ -81,6 +82,16 @@ use KirbyFirebase\FirebaseService;
                 'min'      => fn($min = 0.01) => (float)$min,
                 'step'     => fn($step = 0.01) => (float)$step,
                 'currency' => fn($currency = 'USD') => $currency,
+            ],
+        ],
+
+        // Reusable storage-backend select — include in any blueprint with:
+        //   storage_backend:
+        //     extends: fields/storage-backend
+        'storage-backend' => [
+            'props' => [
+                'value'   => fn($value = 'kirby') => $value,
+                'default' => fn($default = 'kirby') => $default,
             ],
         ],
     ],
@@ -143,6 +154,9 @@ use KirbyFirebase\FirebaseService;
         } catch (\Throwable $e) {
             error_log('[KirbyFirebase] Boot failed: ' . $e->getMessage());
         }
+
+        // Boot StorageStrategy singleton so routes can resolve backends
+        StorageStrategy::boot($opts);
     },
 
 ]);
